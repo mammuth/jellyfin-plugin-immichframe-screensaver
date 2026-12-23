@@ -1,0 +1,12 @@
+{
+  "category": "General",
+  "guid": "6f0c3b1e-52a4-4c55-9d0e-3a1f7be2c9d4",
+  "name": "ImmichFrame Screensaver",
+  "description": "Shows ImmichFrame photos in the Android TV app's screensaver.",
+  "overview": "ImmichFrame photos as Android TV screensaver",
+  "owner": "mammuth",
+  "targetAbi": "12.4.0.0",
+  "version": "1.0.0.0",
+  "status": "Active",
+  "autoUpdate": false
+}

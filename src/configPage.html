@@ -1,0 +1,62 @@
+<div id="ImmichFrameConfigPage" data-role="page" class="page type-interior pluginConfigurationPage" data-require="emby-input,emby-button,emby-checkbox">
+    <div data-role="content">
+        <div class="content-primary">
+            <form id="ImmichFrameConfigForm">
+                <h2>ImmichFrame Screensaver</h2>
+                <div class="inputContainer">
+                    <input is="emby-input" id="ifUrl" type="password" autocomplete="off" label="ImmichFrame URL" />
+                    <div class="fieldDescription">As in the browser, including the token: https://frame.example/?authsecret=... The Jellyfin server must be able to reach it.</div>
+                </div>
+                <label class="checkboxContainer">
+                    <input is="emby-checkbox" id="ifCaption" type="checkbox" />
+                    <span>Show date and city</span>
+                </label>
+                <h3>Show photos to these users</h3>
+                <div id="ifUsers"></div>
+                <div class="fieldDescription">Everyone else keeps the normal movie screensaver.</div>
+                <br />
+                <button is="emby-button" type="submit" class="raised button-submit block"><span>Save</span></button>
+            </form>
+        </div>
+    </div>
+    <script type="text/javascript">
+        (function () {
+            var id = '6f0c3b1e-52a4-4c55-9d0e-3a1f7be2c9d4';
+            var page = document.querySelector('#ImmichFrameConfigPage');
+            var norm = function (s) { return s.replace(/-/g, '').toLowerCase(); };
+
+            page.addEventListener('pageshow', function () {
+                Dashboard.showLoadingMsg();
+                Promise.all([ApiClient.getPluginConfiguration(id), ApiClient.getUsers()]).then(function (r) {
+                    var config = r[0];
+                    var allowed = (config.UserIds || []).map(norm);
+                    page.querySelector('#ifUrl').value = config.Url || '';
+                    page.querySelector('#ifCaption').checked = config.ShowCaption;
+                    var list = page.querySelector('#ifUsers');
+                    list.replaceChildren();
+                    r[1].forEach(function (user) {
+                        var label = document.createElement('label');
+                        label.className = 'checkboxContainer';
+                        label.innerHTML = '<input is="emby-checkbox" type="checkbox" /><span></span>';
+                        label.querySelector('input').dataset.id = user.Id;
+                        label.querySelector('input').checked = allowed.includes(norm(user.Id));
+                        label.querySelector('span').textContent = user.Name;
+                        list.appendChild(label);
+                    });
+                    Dashboard.hideLoadingMsg();
+                });
+            });
+
+            page.querySelector('#ImmichFrameConfigForm').addEventListener('submit', function (e) {
+                e.preventDefault();
+                Dashboard.showLoadingMsg();
+                ApiClient.getPluginConfiguration(id).then(function (config) {
+                    config.Url = page.querySelector('#ifUrl').value.trim();
+                    config.ShowCaption = page.querySelector('#ifCaption').checked;
+                    config.UserIds = Array.from(page.querySelectorAll('#ifUsers input:checked')).map(function (i) { return i.dataset.id; });
+                    return ApiClient.updatePluginConfiguration(id, config);
+                }).then(Dashboard.processPluginConfigurationUpdateResult);
+            });
+        })();
+    </script>
+</div>
