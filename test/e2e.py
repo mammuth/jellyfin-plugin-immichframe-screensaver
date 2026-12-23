@@ -2,7 +2,7 @@
 """End-to-end test: real Jellyfin 12.4 container + mock ImmichFrame, replaying the Android TV app's requests.
 Usage: ./build.sh && test/e2e.py [--keep]   (needs docker; uses host ports 8096 and 18099)
 --keep leaves Jellyfin and the mock running until Ctrl-C (admin / test)."""
-import http.server, json, os, shutil, struct, subprocess, sys, tempfile, threading, time, urllib.error, urllib.parse, urllib.request, uuid, zlib
+import http.client, http.server, json, os, shutil, struct, subprocess, sys, tempfile, threading, time, urllib.error, urllib.parse, urllib.request, uuid, zlib
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 JF, MOCK, NAME = "http://127.0.0.1:8096", "http://127.0.0.1:18099", "jf-immichframe-e2e"
@@ -73,7 +73,7 @@ def wait(what, fn, seconds=40):
         try:
             if result := fn():
                 return result
-        except OSError:
+        except (OSError, http.client.HTTPException):  # also: startup server going away mid-response
             if not running():
                 break
         time.sleep(0.3)
@@ -102,7 +102,7 @@ def main():
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 18099), Mock)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     tmp = tempfile.mkdtemp(prefix="jf-e2e-")
-    plugin = "ImmichFrame Screensaver_1.0.0.0"
+    plugin = next(d for d in os.listdir(f"{ROOT}/dist") if d.startswith("ImmichFrame Screensaver_") and not d.endswith(".zip"))
     shutil.copytree(f"{ROOT}/dist/{plugin}", f"{tmp}/config/plugins/{plugin}")
     movie = f"{tmp}/media/Real Movie (2020)"
     os.makedirs(movie)
@@ -132,7 +132,7 @@ def main():
 
 
 def run():
-    wait("jellyfin start", lambda: call("GET", "/Startup/User")[0] == 200)
+    wait("jellyfin start", lambda: call("GET", "/health") == (200, b"Healthy") and call("GET", "/Startup/User")[0] == 200)
     call("POST", "/Startup/Configuration", {"UICulture": "en-US", "MetadataCountryCode": "US", "PreferredMetadataLanguage": "en"})
     call("POST", "/Startup/User", {"Name": "admin", "Password": "test"})
     call("POST", "/Startup/Complete")
@@ -147,11 +147,16 @@ def run():
     tv, _ = login("admin", TV)
     guest, _ = login("guest", TV)
     names = lambda token=tv, client=TV, q=SCREENSAVER: [i["Name"] for i in call("GET", q, token=token, client=client)[1]["Items"]]
-    try:
-        wait("library scan", lambda: names() == ["Real Movie"], 20)
-    except SystemExit:
-        print("library:", call("GET", "/Items?recursive=true&fields=Path", token=admin)[1], "\nfolders:", call("GET", "/Library/VirtualFolders", token=admin)[1])
-        raise
+    # The first scan can overlap Jellyfin's own startup scan and miss the movie, so ask again until it's there
+    for attempt in range(6):
+        end = time.time() + 5
+        while names() != ["Real Movie"] and time.time() < end:
+            time.sleep(0.3)
+        if names() == ["Real Movie"]:
+            break
+        call("POST", "/Library/Refresh", token=admin)
+    else:
+        sys.exit("the test movie never showed up in the library")
     check("unconfigured: normal screensaver", True)
 
     config = {"Url": f"{MOCK}/?authsecret={SECRET}", "ShowCaption": True, "UserIds": []}
