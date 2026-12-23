@@ -1,36 +1,105 @@
-# Jellyfin ImmichFrame Screensaver
+# ImmichFrame Screensaver for Jellyfin
 
-Shows ImmichFrame photos in the screensaver of the unmodified Jellyfin Android TV / Fire TV app.
+A Jellyfin server plugin that shows your [Immich](https://immich.app) photos, served by
+[ImmichFrame](https://github.com/immichFrame/ImmichFrame), as the screensaver of the Jellyfin app on Android TV and
+Fire TV. The app itself stays unmodified.
+
+- Your photos instead of movie posters, optionally with date and city
+- You choose which Jellyfin users see them; everyone else keeps the normal screensaver
+- The ImmichFrame token stays on your server and is never sent to the TV
+- Portrait photos are shown whole on a blurred background instead of being cropped
+- If ImmichFrame is down, the normal screensaver comes back
+
+## Requirements
+
+| | Version |
+|---|---|
+| Jellyfin server | 12.4 |
+| Jellyfin app for Android TV / Fire TV | 0.20.3 or newer recommended, 0.20.0 minimum |
+| ImmichFrame | tested with v1.0.40 |
+
+App versions before 0.20.3 have a bug where the in-app screensaver
+[stops starting after switching users](https://github.com/jellyfin/jellyfin-androidtv/pull/6090).
+
+The Jellyfin **server** must be able to reach ImmichFrame. The TV doesn't need to.
+
+## Installation
+
+There is no prebuilt download yet. Building only needs Docker:
+
+```sh
+git clone https://github.com/mammuth/jellyfin-plugin-immichframe-screensaver.git
+cd jellyfin-plugin-immichframe-screensaver
+./build.sh
+```
+
+1. Copy the folder `dist/ImmichFrame Screensaver_1.0.0.0` into Jellyfin's plugin folder
+   (`/var/lib/jellyfin/plugins/` for Linux packages, `/config/plugins/` in the official Docker image). It must be
+   readable and writable for the user Jellyfin runs as.
+2. Restart Jellyfin.
+
+To uninstall, delete the folder and restart Jellyfin.
+
+## Setup
+
+1. In Jellyfin, open **Dashboard → Plugins → ImmichFrame Screensaver**.
+2. Enter your ImmichFrame URL as you would in a browser. If you set an `AuthenticationSecret`, include it:
+   `https://frame.example.com/?authsecret=YOUR_SECRET`
+3. Tick the users who should see the photos, and save. **By default nobody does.**
+4. On the TV, turn on the in-app screensaver in the Jellyfin app's screensaver settings.
+
+Which photos are shown (albums, people, favorites, ...) is configured in ImmichFrame.
 
 ## How it works
 
-The app has no plugin support and cannot show a URL. Its screensaver asks the server for random movie/series
-backdrops. This server plugin answers exactly that query with ImmichFrame photos posing as movies, and serves their
-images. If ImmichFrame is unreachable or empty, you get the normal movie screensaver.
+The Android TV app has no plugin support and can't display a web page as screensaver. But its screensaver asks the
+server for random movies and series with a backdrop image. The plugin recognizes exactly that request and answers it
+with photos that look like movies to the app. When the app loads such a "backdrop", the plugin fetches the photo from
+ImmichFrame and scales it for the TV. All other requests are left alone.
 
-- The ImmichFrame token stays on the server (plain text in the plugin's config XML, like other Jellyfin plugin settings).
-- Only ticked Jellyfin users get photos. Default: nobody.
-- Jellyfin's image URLs need no login, so photos use random ids that change on every Jellyfin restart.
-- Portrait photos are shown whole on a blurred background; landscape photos fill the screen.
+## Limitations
 
-Limits: 30 s per photo, clock and slow zoom come from the app and cannot be changed here. Videos are skipped.
-Needs app 0.20.0 or newer (older ones report another client name). Use 0.20.3+: before that, the app's in-app
-screensaver stops starting after switching users or leaving the app (jellyfin-androidtv #6090).
-The plugin depends on the app's query (same in 0.20.0 to 0.20.3); if an app update changes it, the normal
-screensaver comes back and `IsScreensaverQuery` in `src/ScreensaverFilter.cs` needs an update.
+- 30 seconds per photo, the clock and the slow zoom are built into the app and can't be changed here.
+- Videos are skipped.
+- ImmichFrame's own look (weather, calendar, split view, ...) isn't shown, only the photos.
+- The plugin relies on the exact request the app sends (checked for 0.20.0 to 0.20.3). If an app update changes it,
+  the normal screensaver returns until the plugin is adapted.
+- Other Jellyfin clients aren't supported.
 
-## Build and test
+## Privacy
 
-    ./build.sh      # needs docker only; output in dist/
-    test/e2e.py     # real Jellyfin 12.4 container + mock ImmichFrame, ~10 s
+- Everyone using a TV that is logged in as a ticked user sees the photos.
+- Jellyfin serves images without a login. Photos therefore get random, unguessable IDs that change with every server
+  restart. Anyone who has such an image URL can open it until then.
+- The ImmichFrame URL, including the token, is stored in plain text in the plugin's configuration file on the server.
 
-## Install
+## Troubleshooting
 
-1. Copy `dist/ImmichFrame Screensaver_1.0.0.0/` to `/var/lib/jellyfin/plugins/`, owner `jellyfin:jellyfin`.
-2. Restart Jellyfin.
-3. Dashboard → Plugins → ImmichFrame Screensaver: enter the URL including `?authsecret=...`, tick users, save.
-4. In the TV app: Settings → Screensaver → in-app screensaver on.
+**The screensaver doesn't start at all.** That's the app, not the plugin: update it to 0.20.3 or newer, or force-stop
+and reopen it.
 
-Built for Jellyfin 12.4 (`targetAbi` in `meta.json`). On a Jellyfin minor update: bump the package versions in the
-`.csproj`, rebuild, rerun the test. Uninstall: delete the folder and restart Jellyfin.
-# jellyfin-plugin-immichframe-screensaver
+**Movie posters instead of photos.** Check that the TV is logged in as a ticked user, and that the Jellyfin server
+itself can open the ImmichFrame URL. The plugin logs a warning when ImmichFrame isn't usable; Jellyfin's log level must
+be `Warning` or lower to see it. The app loads its list in batches, so restart the app after changing settings.
+
+## Development
+
+```sh
+./build.sh          # build into dist/
+test/e2e.py         # about 10 seconds
+test/e2e.py --keep  # keep the test server running to try the settings page (admin / test)
+```
+
+The test needs Docker and Python 3. It starts a real Jellyfin with the plugin and a mock ImmichFrame, then replays the
+requests the TV app sends. It uses ports 8096 and 18099 on the host.
+
+For a new Jellyfin version, update the package versions in `src/Jellyfin.Plugin.ImmichFrame.csproj`, `targetAbi` in
+`meta.json` and the image tag in `test/e2e.py`, then rebuild and run the test. If the app's request changed, adapt
+`IsScreensaverQuery` in `src/ScreensaverFilter.cs`.
+
+## License
+
+The source code is [MIT](LICENSE) licensed. Compiled builds link against Jellyfin's GPLv3 libraries, so binaries are
+covered by the [GPLv3](https://www.gnu.org/licenses/gpl-3.0.html).
+
+This is an unofficial project, not affiliated with Jellyfin, Immich or ImmichFrame.
