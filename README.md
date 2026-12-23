@@ -29,38 +29,49 @@ The Jellyfin **server** must be able to reach ImmichFrame. The TV doesn't need t
 
 ## Installation
 
-Manual for now: there is no plugin repository or prebuilt download yet.
+1. In Jellyfin, open **Dashboard → Plugins** and go to the plugin repositories (**Manage Repositories**).
+2. Add a repository with any name and this URL:
 
-**1. Build** (only needs Docker):
+   ```
+   https://raw.githubusercontent.com/mammuth/jellyfin-plugin-immichframe-screensaver/main/manifest.json
+   ```
 
-```sh
-git clone https://github.com/mammuth/jellyfin-plugin-immichframe-screensaver.git
-cd jellyfin-plugin-immichframe-screensaver
-./build.sh
-```
+3. Back in **Plugins**, open **ImmichFrame Screensaver** and install it.
+4. Restart Jellyfin, then continue with the [setup](#setup).
 
-**2. Copy the plugin to your Jellyfin server and restart it.**
+Jellyfin installs new versions of the plugin automatically; they take effect after the next restart. To stay on your
+version, set `autoUpdate` to `false` in the `meta.json` in the plugin's folder and restart Jellyfin.
+
+To uninstall, use the uninstall button on the plugin's page and restart Jellyfin.
+
+<details>
+<summary>Manual installation</summary>
+
+Download the zip from the [latest release](https://github.com/mammuth/jellyfin-plugin-immichframe-screensaver/releases/latest),
+or run `./build.sh` (needs Docker and Python 3) and use the zip in `dist/`. Unpack it into its own folder in Jellyfin's
+plugin folder and restart Jellyfin. Plugins installed this way don't update automatically.
 
 Linux package (Debian, Ubuntu), run on the server:
 
 ```sh
-sudo cp -r "dist/ImmichFrame Screensaver_1.0.0.0" /var/lib/jellyfin/plugins/
-sudo chown -R jellyfin:jellyfin "/var/lib/jellyfin/plugins/ImmichFrame Screensaver_1.0.0.0"
+sudo unzip immichframe-screensaver_*.zip -d "/var/lib/jellyfin/plugins/ImmichFrame Screensaver"
+sudo chown -R jellyfin:jellyfin "/var/lib/jellyfin/plugins/ImmichFrame Screensaver"
 sudo systemctl restart jellyfin
 ```
 
 Docker, if your container is called `jellyfin`:
 
 ```sh
-docker cp "dist/ImmichFrame Screensaver_1.0.0.0" jellyfin:/config/plugins/
+unzip immichframe-screensaver_*.zip -d "ImmichFrame Screensaver"
+docker cp "ImmichFrame Screensaver" jellyfin:/config/plugins/
 docker restart jellyfin
 ```
 
 If the container runs as a non-root user, make sure that user owns the copied folder.
 
-**3. Check** that **Dashboard → Plugins** lists "ImmichFrame Screensaver" as active, then continue with the setup.
-
 To uninstall, delete the folder and restart Jellyfin.
+
+</details>
 
 ## Setup
 
@@ -112,8 +123,11 @@ test/e2e.py         # about 10 seconds
 test/e2e.py --keep  # keep the test server running to try the settings page (admin / test)
 ```
 
-The test needs Docker and Python 3. It starts a real Jellyfin with the plugin and a mock ImmichFrame, then replays the
+Both need Docker and Python 3. The test starts a real Jellyfin with the plugin and a mock ImmichFrame, then replays the
 requests the TV app sends. It uses ports 8096 and 18099 on the host.
+
+To release a version, set `version` in `meta.json` (`1.1.0.0`), commit, and push a matching tag (`v1.1.0`). The release
+workflow runs the test, publishes the zip and adds the version to `manifest.json`.
 
 For a new Jellyfin version, update the package versions in `src/Jellyfin.Plugin.ImmichFrame.csproj`, `targetAbi` in
 `meta.json` and the image tag in `test/e2e.py`, then rebuild and run the test. If the app's request changed, adapt
