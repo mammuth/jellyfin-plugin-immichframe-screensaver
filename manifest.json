@@ -1,0 +1,20 @@
+[
+  {
+    "guid": "6f0c3b1e-52a4-4c55-9d0e-3a1f7be2c9d4",
+    "name": "ImmichFrame Screensaver",
+    "description": "Shows ImmichFrame photos in the Android TV app's screensaver.",
+    "overview": "ImmichFrame photos as Android TV screensaver",
+    "owner": "mammuth",
+    "category": "General",
+    "versions": [
+      {
+        "version": "1.0.0.0",
+        "changelog": "https://github.com/mammuth/jellyfin-plugin-immichframe-screensaver/releases/tag/v1.0.0",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/mammuth/jellyfin-plugin-immichframe-screensaver/releases/download/v1.0.0/immichframe-screensaver_1.0.0.0.zip",
+        "checksum": "b10ca87e52b4c805bd490cb009dde4c9",
+        "timestamp": "2026-12-23T23:33:09Z"
+      }
+    ]
+  }
+]
