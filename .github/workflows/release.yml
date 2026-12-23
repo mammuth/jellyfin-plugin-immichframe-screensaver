@@ -1,0 +1,39 @@
+# Push a tag like v1.0.0 (matching "version": "1.0.0.0" in meta.json) to test, build and publish a release.
+name: Release
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Check that the tag matches meta.json
+        run: test "$GITHUB_REF_NAME.0" = "v$(jq -r .version meta.json)"
+
+      - run: ./build.sh
+      - run: test/e2e.py
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/*.zip --verify-tag --generate-notes
+
+      - name: Add the version to the catalog
+        run: |
+          zip=$(ls "$PWD"/dist/*.zip)
+          repo="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          git fetch origin main
+          git checkout -B main origin/main
+          python3 .github/update_manifest.py "$zip" "$repo/releases/download/$GITHUB_REF_NAME/$(basename "$zip")" "$repo/releases/tag/$GITHUB_REF_NAME"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add manifest.json
+          git commit -m "chore: add $GITHUB_REF_NAME to the plugin catalog"
+          git push origin main
