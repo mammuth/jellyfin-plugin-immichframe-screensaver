@@ -10,6 +10,10 @@ Fire TV. The app itself stays unmodified.
 - Portrait photos are shown whole on a blurred background instead of being cropped
 - If ImmichFrame is down, the normal screensaver comes back
 
+> [!NOTE]
+> **AI disclaimer:** this plugin is vibe coded with Claude Opus 5.6. It has an automated test against a real Jellyfin
+> server and runs on my own setup, but have a look at the code before you trust it with your photos.
+
 ## Requirements
 
 | | Version |
@@ -25,7 +29,9 @@ The Jellyfin **server** must be able to reach ImmichFrame. The TV doesn't need t
 
 ## Installation
 
-There is no prebuilt download yet. Building only needs Docker:
+Manual for now: there is no plugin repository or prebuilt download yet.
+
+**1. Build** (only needs Docker):
 
 ```sh
 git clone https://github.com/mammuth/jellyfin-plugin-immichframe-screensaver.git
@@ -33,10 +39,26 @@ cd jellyfin-plugin-immichframe-screensaver
 ./build.sh
 ```
 
-1. Copy the folder `dist/ImmichFrame Screensaver_1.0.0.0` into Jellyfin's plugin folder
-   (`/var/lib/jellyfin/plugins/` for Linux packages, `/config/plugins/` in the official Docker image). It must be
-   readable and writable for the user Jellyfin runs as.
-2. Restart Jellyfin.
+**2. Copy the plugin to your Jellyfin server and restart it.**
+
+Linux package (Debian, Ubuntu), run on the server:
+
+```sh
+sudo cp -r "dist/ImmichFrame Screensaver_1.0.0.0" /var/lib/jellyfin/plugins/
+sudo chown -R jellyfin:jellyfin "/var/lib/jellyfin/plugins/ImmichFrame Screensaver_1.0.0.0"
+sudo systemctl restart jellyfin
+```
+
+Docker, if your container is called `jellyfin`:
+
+```sh
+docker cp "dist/ImmichFrame Screensaver_1.0.0.0" jellyfin:/config/plugins/
+docker restart jellyfin
+```
+
+If the container runs as a non-root user, make sure that user owns the copied folder.
+
+**3. Check** that **Dashboard → Plugins** lists "ImmichFrame Screensaver" as active, then continue with the setup.
 
 To uninstall, delete the folder and restart Jellyfin.
 
